@@ -115,6 +115,19 @@ class login_throttle{
 	public function clear($key){
 		$this->access(function(&$data) use ($key){ unset($data[$key]); }, true);
 	}
+	// Reserve a limited action under the same lock used to count it.
+	public function takeSlot($key, $limit, $window){
+		return $this->access(function(&$data) use ($key,$limit,$window){
+			$now = time();
+			$times = array_filter((array)($data[$key] ?? array()), function($ts) use ($now,$window){
+				return (int)$ts >= $now - $window;
+			});
+			if(count($times) >= $limit){ return false; }
+			$times[] = $now;
+			$data[$key] = array_values($times);
+			return true;
+		}, true);
+	}
 	public function countWindow($key, $window){
 		return $this->access(function($data) use ($key,$window){
 			return count(array_filter((array)($data[$key] ?? array()), function($ts) use ($window){ return (int)$ts >= time() - $window; }));

@@ -628,7 +628,7 @@ function savePageManagement($pages,$defaultPageId){
 }
 
 function refreshPageMenu(){
-	$_SESSION['ghotiObj'] = new ghoti();
+	if(!isset($_SESSION['ghotiObj'])){ $_SESSION['ghotiObj'] = new ghoti(); }
 	return $_SESSION['ghotiObj']->printPageMenu(false);
 }
 function refreshPrivateMenu() {
@@ -793,7 +793,7 @@ class ghotiui{
 			array('heading' => 'Choose the home page',
 				'list' => array('Pick the <b>Home</b> radio on the page visitors should land on first.', 'The home page must be visible to <b>Everyone</b>.')),
 			array('heading' => 'Who can see a page',
-				'list' => array('<b>Everyone</b> &mdash; appears in the public menu.', '<b>Signed-in users</b> &mdash; appears in the private menu; requires login.')),
+				'list' => array('<b>Everyone</b> &mdash; appears in the main navigation for everyone.', '<b>Signed-in users</b> &mdash; appears after the public links only when signed in.')),
 			array('heading' => 'Edit page content',
 				'list' => array('Click a page title to open the visual editor. Switch to <b>HTML</b> for source control or <b>Preview</b> to check the finished page.', 'Embed a photo gallery with <code>[gallery:name]</code> &mdash; see <b>Galleries</b> for details.', 'Page HTML is filtered to safe content elements and attributes when you preview, save, and publish.')),
 			array('heading' => 'Add and remove pages',
@@ -814,7 +814,7 @@ class ghotiui{
 			$o .= "<div class=\"ghotiPageManagerActions\"><button type=\"button\" class=\"ghotiButton ghotiButtonCompact ghotiButtonSecondary\" onclick=\"editManagedPage($id);\">Edit</button><button type=\"button\" class=\"ghotiButton ghotiButtonCompact ghotiButtonDanger\" onclick=\"deleteManagedPage($id);\">Delete</button></div>\n";
 			$o .= "</div>\n";
 		}
-		$o .= "</div>\n<div class=\"ghotiPageManagerFooter\"><p class=\"ghotiHelpText\">Private pages appear in the signed-in menu.</p><button type=\"button\" class=\"ghotiButton\" onclick=\"savePageManagement();\"><img src=\"gfx/save.png\" alt=\"\" />Save changes</button></div>\n";
+		$o .= "</div>\n<div class=\"ghotiPageManagerFooter\"><p class=\"ghotiHelpText\">Private pages follow the public links in the main navigation after sign-in.</p><button type=\"button\" class=\"ghotiButton\" onclick=\"savePageManagement();\"><img src=\"gfx/save.png\" alt=\"\" />Save changes</button></div>\n";
 		$o .= $docs;
 		$o .= "</section>\n";
 		return $o;

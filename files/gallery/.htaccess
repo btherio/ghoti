@@ -1,7 +1,4 @@
-# Uploaded gallery images only. The gallery module already restricts uploads
-# to jpg/png/gif/webp/avif (stored as-is) or heic/heif/tiff/bmp (converted to
-# jpg on upload), all saved with random names; this denies script execution in
-# depth in case anything else ever lands here, and stops directory listings.
+# Randomly named, validated gallery uploads. Server videos have their own rules.
 Options -Indexes
 
 <FilesMatch "(?i)\.(php|phtml|php3|php4|php5|php7|phps|phar|cgi|pl|py|sh|asp|aspx|jsp)$">
@@ -17,3 +14,13 @@ Options -Indexes
 <IfModule mod_php.c>
     php_flag engine off
 </IfModule>
+
+<FilesMatch "^[a-f0-9]{32}\.(jpe?g|png|gif|webp|avif|mp4|m4v|mov|qt|webm)$">
+    SetHandler default-handler
+    AddType video/mp4 .mp4 .m4v
+    AddType video/quicktime .mov .qt
+    AddType video/webm .webm
+    <IfModule mod_headers.c>
+        Header always set X-Content-Type-Options "nosniff"
+    </IfModule>
+</FilesMatch>

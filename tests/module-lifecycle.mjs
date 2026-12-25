@@ -8,18 +8,18 @@ class CustomEvent {
     preventDefault(){if(this.cancelable)this.defaultPrevented=true;}
 }
 function loginFixture(consume=false){
-    const calls={sessions:0,pages:0,logout:0,events:[]};
-    const context=vm.createContext({document:{dispatchEvent(event){calls.events.push(event);if(consume && ['ghoti:authenticated','ghoti:before-logout'].includes(event.type))event.preventDefault();return !event.defaultPrevented;}},window:{setTimeout(){}},$:()=>({ready(){},html(){}}),CustomEvent,x_printSystemMenu(){},x_refreshPrivateMenu(){},x_isAdmin(){},x_setSessionVars(id,callback){calls.sessions++;callback();},printPage(){},x_getDefaultPage(){calls.pages++;},x_logout(){calls.logout++;},cancelPopup(){}});
+    const calls={sessions:0,pages:0,menus:0,logout:0,events:[]};
+    const context=vm.createContext({document:{dispatchEvent(event){calls.events.push(event);if(consume && ['ghoti:authenticated','ghoti:before-logout'].includes(event.type))event.preventDefault();return !event.defaultPrevented;}},window:{setTimeout(){}},$:()=>({ready(){},html(){}}),CustomEvent,x_printSystemMenu(){},refreshPageMenu_cb(){},x_refreshPageMenu(cb){assert.equal(typeof cb,'function');calls.menus++;},x_isAdmin(){},x_setSessionVars(id,callback){calls.sessions++;callback();},printPage(){},x_getDefaultPage(){calls.pages++;},x_logout(){calls.logout++;},cancelPopup(){}});
     vm.runInContext(source('mod/login/login.js'),context);
     return {context,calls};
 }
 test('existing-session checks publish authentication without regenerating a session or navigating',()=>{
     const {context,calls}=loginFixture();context.checkLogin_cb(42);
-    assert.equal(calls.sessions,0);assert.equal(calls.pages,0);assert.equal(calls.events[0].detail.existing,true);
+    assert.equal(calls.sessions,0);assert.equal(calls.pages,0);assert.equal(calls.menus,1);assert.equal(calls.events[0].detail.existing,true);
 });
 test('new sign-in keeps the normal Home fallback unless a module consumes navigation',()=>{
     const ordinary=loginFixture();ordinary.context.loginEstablished(42);
-    assert.equal(ordinary.calls.sessions,1);assert.equal(ordinary.calls.pages,1);
+    assert.equal(ordinary.calls.menus,1);assert.equal(ordinary.calls.sessions,1);assert.equal(ordinary.calls.pages,1);
     const mounted=loginFixture(true);mounted.context.loginEstablished(42);
     assert.equal(mounted.calls.sessions,1);assert.equal(mounted.calls.pages,0);
 });

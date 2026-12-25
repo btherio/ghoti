@@ -5,13 +5,14 @@ Options -Indexes -MultiViews -ExecCGI -FollowSymLinks -SymLinksIfOwnerMatch
     RewriteEngine Off
 </IfModule>
 
-<FilesMatch "(?i)^(?![^.].*\.(mp4|m4v|webm|ogv)$)">
+<FilesMatch "(?i)^(?![^.].*\.(mp4|m4v|mov|qt|webm|ogv)$)">
     Require all denied
 </FilesMatch>
 
-<FilesMatch "(?i)^[^.].*\.(mp4|m4v|webm|ogv)$">
+<FilesMatch "(?i)^[^.].*\.(mp4|m4v|mov|qt|webm|ogv)$">
     SetHandler default-handler
     AddType video/mp4 .mp4 .m4v
+    AddType video/quicktime .mov .qt
     AddType video/webm .webm
     AddType video/ogg .ogv
     <IfModule mod_headers.c>

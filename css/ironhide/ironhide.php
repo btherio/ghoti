@@ -20,7 +20,7 @@
         <span class="brand-copy"><strong><?php echo htmlspecialchars(ghoti::$siteTitle, ENT_QUOTES, 'UTF-8'); ?></strong><small>IRONHIDE</small></span>
       </a>
 
-      <nav class="menu-cluster menu-cluster--primary" aria-label="Public navigation">
+      <nav class="menu-cluster menu-cluster--primary" aria-label="Main navigation">
         <?php echo $_SESSION['ghotiObj']->printPageMenu(); ?>
       </nav>
 
@@ -37,10 +37,6 @@
               <div><span class="workspace-eyebrow">YOUR WORKSPACE</span><h2>Workspace</h2></div>
               <button type="button" class="workspace-close" aria-label="Close account menu">×</button>
             </div>
-            <section class="workspace-section" id="workspace-private"<?php if (!ghoti_require_login()) { echo ' hidden'; } ?>>
-              <div class="workspace-section-heading"><h3>Private pages</h3><span class="workspace-section-note">MEMBERS</span></div>
-              <nav id="ghotiPrivateMenu" aria-label="Private pages"><?php if (ghoti_require_login()) { echo refreshPrivateMenu(); } ?></nav>
-            </section>
             <section class="workspace-section" id="workspace-admin"<?php if (!ghoti_require_login() || !isAdmin(ghoti_current_user_id())) { echo ' hidden'; } ?>>
               <div class="workspace-section-heading"><h3>Administration</h3><span class="workspace-badge">ADMIN</span></div>
               <label class="workspace-search">

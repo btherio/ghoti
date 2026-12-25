@@ -8,7 +8,6 @@
   var accountInitial = avatar.textContent;
   var account = document.querySelector('#workspace-panel #ghotiLogin');
   var admin = document.getElementById('ghotiAdminMenu');
-  var privatePages = document.getElementById('ghotiPrivateMenu');
   var search = document.getElementById('workspace-search');
   var empty = document.getElementById('workspace-empty');
 
@@ -31,7 +30,6 @@
     menu.querySelector('.workspace-account').hidden = !loggedIn;
     signin.hidden = loggedIn || signin.getAttribute('data-login-visible') === 'false';
     document.getElementById('workspace-admin').hidden = !isAdmin;
-    document.getElementById('workspace-private').hidden = !loggedIn || !privatePages.querySelector('a');
     document.getElementById('workspace-trigger-label').textContent = isAdmin ? 'Workspace' : (loggedIn ? 'Account' : 'Appearance');
     if (!loggedIn) menu.open = false;
     filterTools();
@@ -61,7 +59,7 @@
   });
   search.addEventListener('input', filterTools);
   var observer = new MutationObserver(syncAccount);
-  [account, admin, privatePages].forEach(function (node) { observer.observe(node, { childList: true, subtree: true }); });
+  [account, admin].forEach(function (node) { observer.observe(node, { childList: true, subtree: true }); });
   syncAccount();
   trigger.setAttribute('aria-expanded', 'false');
 })();

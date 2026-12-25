@@ -2,7 +2,7 @@
  * gallery.js - gallery module client.
  *
  * Admin side: gallery manager (list + create), the per-gallery editor
- * (rename, link photos and server videos, upload photos, edit captions,
+ * (rename, link photos and server videos, upload photos and videos, edit captions,
  * reorder, delete), and a standalone viewer. Photos use the global lightbox
  * in both standalone galleries and [gallery:name] embeds.
  */
@@ -29,7 +29,6 @@ function galleryEditor(id){
 }
 function galleryEditor_cb(result){
 	printPage(result);
-	galleryWireUploadZone();
 }
 
 /* ================================================================== *
@@ -43,6 +42,8 @@ function galleryNewForm(){
 			"<p class=\"ghotiHelpText\">Lowercase letters, numbers, _ . - (no spaces). Used in the embed code: <b>[gallery:name]</b>.</p>"+
 			"<label class=\"ghotiField\"><span>Title</span><input type=\"text\" id=\"galleryNewTitle\" maxlength=\"120\" placeholder=\"Summer 2026\" /></label>"+
 			"<label class=\"ghotiField\"><span>Description</span><input type=\"text\" id=\"galleryNewDescription\" maxlength=\"500\" /></label>"+
+			'<label><input type="checkbox" id="galleryNewAllowUserUploads" /> Allow signed-in users to upload photos and videos</label>'+
+			'<p class="ghotiHelpText">Uploads are public immediately. Only admins can manage them.</p>'+
 			"<div class=\"ghotiFormActions\"><button type=\"submit\" class=\"ghotiButton\">Create Gallery</button></div>"+
 		"</form>"
 	);
@@ -58,7 +59,7 @@ function galleryAdd(){
 		popupFeedBack("Name and title are required.");
 		return;
 	}
-	x_addGallery(name,title,desc,galleryAdd_cb);
+	x_addGallery(name,title,desc,document.getElementById("galleryNewAllowUserUploads").checked ? 1 : 0,galleryAdd_cb);
 }
 function galleryAdd_cb(result){
 	if(/^\d+$/.test(String(result)) && parseInt(result,10) > 0){
@@ -77,7 +78,10 @@ function gallerySaveDetails(){
 		pageFeedBack("Name and title are required.");
 		return;
 	}
-	x_editGallery(GALLERY_EDITOR_ID,name,title,desc,gallerySaveDetails_cb);
+	// An unrelated edit in a stale tab must not re-enable revoked access.
+	var permission = document.getElementById('galleryAllowUserUploads');
+	var change = permission && permission.checked !== permission.defaultChecked ? Number(permission.checked) : null;
+	x_editGallery(GALLERY_EDITOR_ID,name,title,desc,change,gallerySaveDetails_cb);
 }
 function gallerySaveDetails_cb(result){
 	if(result === true || result === "1"){
@@ -89,7 +93,7 @@ function gallerySaveDetails_cb(result){
 }
 
 function galleryDelete(id){
-	var confirmation = confirm('Delete this gallery and all its entries?\nUploaded photos will be deleted from the server.');
+	var confirmation = confirm('Delete this gallery and all its entries?\nUploaded photos and videos will be deleted from the server.');
 	if(confirmation){
 		x_deleteGallery(id,galleryDelete_cb);
 	}
@@ -136,7 +140,7 @@ function galleryMovePhoto(photoId,direction){
 	x_movePhoto(photoId,direction,galleryPhotoOp_cb);
 }
 function galleryDeletePhoto(photoId, isVideo){
-	var confirmation = confirm(isVideo ? 'Remove this video from the gallery?' : 'Delete this photo?\nThis is permanent!');
+	var confirmation = confirm(isVideo ? 'Remove this video from the gallery?' : 'Delete this uploaded item or link?\nThis is permanent!');
 	if(confirmation){
 		x_deletePhoto(photoId,galleryPhotoOp_cb);
 	}
@@ -149,88 +153,85 @@ function galleryPhotoOp_cb(result){
 	}
 }
 
-/* Drag-drop + click-to-browse upload. Files are sent one at a time as
- * multipart/form-data (the async layer accepts form-encoded POSTs for this)
- * and the editor is refreshed once the queue is done. */
-function galleryWireUploadZone(){
-	var zone = document.getElementById('galleryUploadZone');
-	var input = document.getElementById('galleryUploadInput');
-	if(!zone || !input){ return; }
-	zone.addEventListener('click', function(){ input.click(); });
-	zone.addEventListener('dragover', function(e){
-		e.preventDefault();
-		zone.classList.add('ghotiGalleryUploadZoneActive');
-	});
-	zone.addEventListener('dragleave', function(){
-		zone.classList.remove('ghotiGalleryUploadZoneActive');
-	});
-	zone.addEventListener('drop', function(e){
-		e.preventDefault();
-		zone.classList.remove('ghotiGalleryUploadZoneActive');
-		if(e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files.length){
-			galleryUploadQueue(GALLERY_EDITOR_ID, e.dataTransfer.files);
+// Delegation works for AJAX navigation, empty galleries and repeated shortcodes.
+document.addEventListener('change', function(event){
+	var input = event.target;
+	if(!input.matches('.ghotiGalleryUploadZone input[type=file]')){ return; }
+	galleryUploadQueue(input.closest('[data-upload-gallery]'), Array.from(input.files));
+	input.value = '';
+});
+['dragover','dragleave','drop'].forEach(function(type){
+	document.addEventListener(type, function(event){
+		var zone = event.target.closest('.ghotiGalleryUploadZone');
+		if(!zone){ return; }
+		event.preventDefault();
+		zone.classList.toggle('ghotiGalleryUploadZoneActive', type === 'dragover');
+		if(type === 'drop' && event.dataTransfer){
+			galleryUploadQueue(zone.closest('[data-upload-gallery]'), Array.from(event.dataTransfer.files));
 		}
 	});
-	input.addEventListener('change', function(){
-		if(input.files && input.files.length){
-			galleryUploadQueue(GALLERY_EDITOR_ID, input.files);
-		}
-		input.value = '';
-	});
-}
+});
 
-function galleryUploadQueue(galleryId, files){
-	var progress = document.getElementById('galleryUploadProgress');
-	var list = Array.prototype.slice.call(files);
-	var total = list.length;
-	var done = 0;
-	//Started by a drop or the file picker, so there is no button to spin -
-	//the status line carries the spinner instead.
-	ghotiProgressBusy(progress, true);
-	if(progress){ progress.textContent = "Uploading 0 of " + total + "..."; }
-	function next(){
-		if(!list.length){
-			ghotiProgressBusy(progress, false);
-			if(progress){ progress.textContent = "Uploaded " + total + " image" + (total === 1 ? "" : "s") + "."; }
-			galleryEditor(galleryId);
-			return;
-		}
-		var file = list.shift();
-		galleryUploadOne(galleryId, file, function(ok){
-			done++;
-			if(progress){ progress.textContent = "Uploading " + done + " of " + total + (ok ? "..." : " - one file failed."); }
-			next();
+function galleryRefreshUploads(id, editor){
+	// Keep unsaved details, upload feedback and any surrounding page content intact.
+	var reload = editor ? x_getGalleryEditor : x_getGalleryById;
+	reload(id, function(html){
+		var parsed = new DOMParser().parseFromString(html, 'text/html');
+		var selector = editor ? '#galleryPhotoList' : '.ghotiGalleryGrid';
+		var fresh = parsed.querySelector(selector);
+		if(!fresh){ return; }
+		document.querySelectorAll('[data-upload-gallery="'+id+'"]').forEach(function(control){
+			var container = control.closest(editor ? '#ghotiGalleryEditor' : '.ghotiGalleryPage, .ghotiGalleryInline');
+			if(!container){ return; }
+			var old = container.querySelector(selector+', .ghotiGalleryEmpty');
+			if(old){ old.replaceWith(fresh.cloneNode(true)); }
+			var count = container.querySelector('.ghotiGalleryCount');
+			if(count){ count.textContent = parsed.querySelector('.ghotiGalleryCount').textContent; }
 		});
-	}
-	next();
+	});
 }
 
-function galleryUploadOne(galleryId, file, callback){
+async function galleryUploadQueue(control, files){
+	if(!control || !files.length){ return; }
+	var input = control.querySelector('input[type=file]');
+	if(input.disabled){ return; }
+	var id = Number(control.dataset.uploadGallery);
+	var progress = control.querySelector('[role=status]');
+	var uploaded = 0, errors = [];
+	input.disabled = true;
+	ghotiProgressBusy(progress, true);
+	try{
+		for(var i = 0; i < files.length; i++){
+			progress.textContent = 'Uploading ' + (i+1) + ' of ' + files.length + '…';
+			try{
+				await galleryUploadOne(id, files[i]);
+				uploaded++;
+			}catch(error){
+				errors.push(files[i].name + ': ' + error.message);
+			}
+		}
+	}finally{
+		input.disabled = false;
+		ghotiProgressBusy(progress, false);
+	}
+	progress.textContent = 'Uploaded ' + uploaded + ' of ' + files.length + '.'
+		+ (errors.length ? ' ' + errors.length + ' failed. ' + errors.join(' ') : '');
+	if(uploaded && control.isConnected){ galleryRefreshUploads(id, !!control.closest('#ghotiGalleryEditor')); }
+}
+
+async function galleryUploadOne(galleryId, file){
 	var fd = new FormData();
 	fd.append('__ghoti_async','1');
 	fd.append('fn','uploadPhoto');
 	fd.append('token',GHOTI_CSRF_TOKEN);
 	fd.append('args[0]', String(galleryId));
-	fd.append('file', file, file.name || 'image');
-	fetch(GHOTI_ASYNC_URL, {
-		method: 'POST',
-		credentials: 'same-origin',
-		body: fd
-	}).then(function(resp){
-		return resp.json();
-	}).then(function(data){
-		//Success returns the stored relative path ("files/gallery/<id>/<name>");
-		//failures return human-readable error strings alongside ok:true.
-		if(data && data.ok && typeof data.result === 'string' && data.result.indexOf('files/gallery/') === 0){
-			if(callback){ callback(true); }
-		}else{
-			if(window.console){ console.error('gallery upload:', data && data.error, data && data.result); }
-			if(callback){ callback(false); }
-		}
-	}).catch(function(){
-		if(window.console){ console.error('gallery upload failed'); }
-		if(callback){ callback(false); }
-	});
+	fd.append('file', file, file.name);
+	var resp = await fetch(GHOTI_ASYNC_URL, {method:'POST', credentials:'same-origin', body:fd});
+	if(resp.status === 413){ throw new Error('File exceeds the server upload limit.'); }
+	var data = await resp.json().catch(function(){ throw new Error('Check the upload size and try again.'); });
+	if(!data.ok || typeof data.result !== 'string' || !data.result.startsWith('files/gallery/'+galleryId+'/')){
+		throw new Error(data.error || data.result || 'Upload failed.');
+	}
 }
 
 /* ================================================================== *

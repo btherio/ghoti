@@ -24,6 +24,12 @@ ghoti::$ghotiLog = $fixture.'/test.log';
 try{
 	copy(dirname(__DIR__).'/mod/gallery/gallery.async.php', $module);
 	require $module;
+	galleryCheck(gallery_image_size_allowed(8064, 6048), '48 MP camera image should be accepted');
+	galleryCheck(!gallery_image_size_allowed(10000, 6000), 'Camera image above pixel budget');
+	galleryCheck(!gallery_image_size_allowed(0, 1000), 'Zero-width camera image');
+	foreach(array('trip.MOV', 'trip.qt', 'trip.m4v') as $name){
+		galleryCheck(gallery_valid_video_filename($name), 'Missing server video support: '.$name);
+	}
 	$handle = fopen($video, 'wb');
 	ftruncate($handle, 64 * 1024 * 1024);
 	fclose($handle);

@@ -15,7 +15,6 @@
     var accountInitial = avatar ? avatar.textContent : 'H';
     var account = menu.querySelector('#ghotiLogin');
     var admin = document.getElementById('ghotiAdminMenu');
-    var privatePages = document.getElementById('ghotiPrivateMenu');
     var search = document.getElementById('workspace-search');
     var empty = document.getElementById('workspace-empty');
 
@@ -42,9 +41,7 @@
       if (accountSection) accountSection.hidden = !loggedIn;
       if (signin) signin.hidden = loggedIn || signin.getAttribute('data-login-visible') === 'false';
       var adminSection = document.getElementById('workspace-admin');
-      var privateSection = document.getElementById('workspace-private');
       if (adminSection) adminSection.hidden = !isAdmin;
-      if (privateSection) privateSection.hidden = !loggedIn || !(privatePages && privatePages.querySelector('a'));
       var label = document.getElementById('workspace-trigger-label');
       if (label) label.textContent = isAdmin ? 'Backstage' : (loggedIn ? 'Account' : 'Theme');
       if (!loggedIn) menu.open = false;
@@ -78,7 +75,7 @@
     if (search) search.addEventListener('input', filterTools);
     if (window.MutationObserver) {
       var observer = new MutationObserver(syncAccount);
-      [account, admin, privatePages].forEach(function (node) {
+      [account, admin].forEach(function (node) {
         if (node) observer.observe(node, { childList: true, subtree: true });
       });
     }

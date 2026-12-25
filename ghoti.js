@@ -357,12 +357,12 @@ function hideMenu() {
 	if(menuHide == false){
 		$side.animate({ width: 0 }, 250, function(){ $side.css('visibility','hidden'); });
 		$main.animate({ marginRight: 0 }, 250);
-		$("#sideBarText, #sideBarTitle, #ghotiPrivateMenu, #ghotiAdminMenu, #ghotiPrivateMenuTitle, #ghotiAdminMenuTitle").css('visibility','hidden');
+		$("#sideBarText, #sideBarTitle, #ghotiAdminMenu, #ghotiAdminMenuTitle").css('visibility','hidden');
 		menuHide = true;
 	}else{
 		$side.css('visibility','visible').animate({ width: '15em' }, 250);
 		$main.animate({ marginRight: '15em' }, 250);
-		$("#sideBarText, #sideBarTitle, #ghotiPrivateMenu, #ghotiAdminMenu, #ghotiPrivateMenuTitle, #ghotiAdminMenuTitle").css('visibility','visible');
+		$("#sideBarText, #sideBarTitle, #ghotiAdminMenu, #ghotiAdminMenuTitle").css('visibility','visible');
 		menuHide = false;
 	}
 }
@@ -720,7 +720,6 @@ function deleteManagedPage(id){
 		if(result === true){
 			showPageManager();
 			x_refreshPageMenu(refreshPageMenu_cb);
-			x_refreshPrivateMenu(refreshPrivateMenu_cb);
 		}else{
 			pageFeedBack(result || "Could not delete the page.");
 		}
@@ -745,7 +744,6 @@ function savePageManagement(){
 		if(result === true){
 			pageFeedBack("Page settings saved.");
 			x_refreshPageMenu(refreshPageMenu_cb);
-			x_refreshPrivateMenu(refreshPrivateMenu_cb);
 			showPageManager();
 		}else{
 			pageFeedBack(result || "Could not save page settings.");
@@ -1056,7 +1054,6 @@ function changePageGroup_cb(id) {
 	if(/^\d+$/.test(String(id))){
 		getPage(id);
 		x_refreshPageMenu(refreshPageMenu_cb);
-		x_refreshPrivateMenu(refreshPrivateMenu_cb);
 	}else{
 		pageFeedBack(id || "Could not change page permission.");
 	}
@@ -1097,7 +1094,6 @@ function savePage_cb(result,id){
 		ghotiPageEditorState.dirty = false;
 		$("#ghotiEditorMessage").text("Saved. Publishing your update…");
 		x_refreshPageMenu(refreshPageMenu_cb);
-		x_refreshPrivateMenu(refreshPrivateMenu_cb);
 		x_getPageById(id,printPage);
 	}else{
 		$("#ghotiEditorMessage").text(result || "Could not save the page.");
@@ -1114,16 +1110,12 @@ function deletePage_cb(result){
 	if(result === true){
 		x_getDefaultPage(printPage);	
 		x_refreshPageMenu(refreshPageMenu_cb);
-		x_refreshPrivateMenu(refreshPrivateMenu_cb);
 	}else{
 		pageFeedBack(result || "Could not delete the page.");
 	}
 }
 function refreshPageMenu_cb(content){
 	$("#ghotiPageMenu").html(content);
-}
-function refreshPrivateMenu_cb(content){
-	$("#ghotiPrivateMenu").html(content);
 }
 
 // -->

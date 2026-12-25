@@ -17,7 +17,7 @@
   </header>
   <main class="veil-desk">
     <section class="veil-title-block" aria-labelledby="veil-title"><div><p class="veil-eyebrow">AN ATLAS OF UNEXPECTED CONNECTIONS</p><h1 id="veil-title"><?php echo htmlspecialchars(ghoti::$siteTitle, ENT_QUOTES, 'UTF-8'); ?></h1></div><a class="veil-open-file" href="#veil-document">Open the dossier <span aria-hidden="true">↓</span></a></section>
-    <nav class="veil-file-tabs" aria-label="Public navigation"><span class="veil-index-label">INDEX</span><?php echo $_SESSION['ghotiObj']->printPageMenu(); ?></nav>
+    <nav class="veil-file-tabs" aria-label="Main navigation"><span class="veil-index-label">INDEX</span><?php echo $_SESSION['ghotiObj']->printPageMenu(); ?></nav>
     <div class="veil-evidence-desk">
       <section class="veil-document" id="veil-document" aria-label="Page content" tabindex="-1"><div class="veil-document-meta"><span>FIELD RECORD / 001</span><span>READER’S COPY</span></div><?php include "ghoti.body.php"; ?><div class="veil-document-end" aria-hidden="true">◇ &nbsp; THE RECORD REMAINS OPEN &nbsp; ◇</div></section>
       <aside class="veil-evidence" aria-label="Archive exhibits">
@@ -42,10 +42,6 @@
               <div><span class="workspace-eyebrow">ARCHIVIST’S DESK</span><h2>Workspace</h2></div>
               <button type="button" class="workspace-close" aria-label="Close account menu">×</button>
             </div>
-            <section class="workspace-section" id="workspace-private"<?php if (!ghoti_require_login()) { echo ' hidden'; } ?>>
-              <div class="workspace-section-heading"><h3>Private pages</h3><span class="workspace-section-note">MEMBERS</span></div>
-              <nav id="ghotiPrivateMenu" aria-label="Private pages"><?php if (ghoti_require_login()) { echo refreshPrivateMenu(); } ?></nav>
-            </section>
             <section class="workspace-section" id="workspace-admin"<?php if (!ghoti_require_login() || !isAdmin(ghoti_current_user_id())) { echo ' hidden'; } ?>>
               <div class="workspace-section-heading"><h3>Administration</h3><span class="workspace-badge">ADMIN</span></div>
               <label class="workspace-search">
