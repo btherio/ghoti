@@ -155,7 +155,7 @@ function checkLogin_cb(result){
 	if(result > 0){
 		// A session check must not regenerate its cookie or replace an open module.
 		x_printSystemMenu(systemMenu_cb);
-		x_refreshPrivateMenu(privateMenu_cb);
+		x_refreshPageMenu(refreshPageMenu_cb);
 		x_isAdmin(result,adminMenu_cb);
 		document.dispatchEvent(new CustomEvent('ghoti:authenticated', {detail:{userId:Number(result),existing:true}}));
 	}else{
@@ -176,7 +176,7 @@ function checkLogin_cb(result){
 function loginEstablished(id){
 	x_setSessionVars(id, function(){
 		x_printSystemMenu(systemMenu_cb);
-		x_refreshPrivateMenu(privateMenu_cb);
+		x_refreshPageMenu(refreshPageMenu_cb);
 		x_isAdmin(id,adminMenu_cb);
         // A mounted component may consume sign-in without losing its draft.
         var navigate = document.dispatchEvent(new CustomEvent('ghoti:authenticated', {cancelable:true, detail:{userId:Number(id),existing:false}}));
@@ -336,13 +336,6 @@ function adminMenu_cb(result){
 function systemMenu_cb(systemMenu){
 	$("#ghotiLogin").html(systemMenu);
 	$("#ghotiLoginTitle").html("Logged in");
-	bindGhotiMenuLinks();
-}
-function privateMenu_cb(privateMenu){
-	$("#ghotiPrivateMenu").html(privateMenu);
-	$("#ghotiPrivateMenuTitle").html("Private Menu");
-	$("#ghotiPrivateMenuTitle").css("visibility","visible");
-	$("#ghotiPrivateMenu").css("visibility","visible");
 	bindGhotiMenuLinks();
 }
 function printAdminMenu_cb(adminMenu){

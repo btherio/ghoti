@@ -302,6 +302,8 @@ body.ghotiLightboxLocked{ overflow: hidden; }
 	cursor: pointer;
 	transition: background 0.25s ease, border-color 0.25s ease, transform 0.25s ease;
 }
+.ghotiGalleryUploadZone:focus-within{ outline: 3px solid currentColor; outline-offset: 3px; }
+.ghotiGalleryUpload [role="status"]{ overflow-wrap: anywhere; }
 .ghotiGalleryUploadZone:hover,
 .ghotiGalleryUploadZoneActive{
 	border-color: var(--g-accent-b, #22d3ee);
@@ -311,6 +313,8 @@ body.ghotiLightboxLocked{ overflow: hidden; }
 .ghotiGalleryUploadZone input[type="file"]{
 	position: absolute;
 	inset: 0;
+	width: 100%;
+	height: 100%;
 	opacity: 0;
 	cursor: pointer;
 }

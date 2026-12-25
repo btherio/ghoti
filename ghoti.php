@@ -41,6 +41,7 @@ class ghoti {
 	public static $sessionTimeoutMinutes = 30;    //authenticated idle timeout       [UI]
 	public static $enableTwoFactor = False;       //emailed sign-in codes for admins [UI]
 	public static $twoFactorAllUsers = False;     //...and for ordinary members too [UI]
+	public static $galleryUserUploads = array(); // opted-in gallery id => creation time
 	public static $enableBoards = False;          //optional message-board module [UI]
 	public static $enableVhosts = False;          //optional privileged module [UI]
 	public static $enableStore = False;           //optional shop module        [UI]
@@ -120,6 +121,7 @@ class ghoti {
 		'enableDebug'        => 'bool',
 		'enableTwoFactor'    => 'bool',
 		'twoFactorAllUsers'  => 'bool',
+		'galleryUserUploads' => 'gallery_uploads',
 		'enableBoards'       => 'bool',
 		'enableVhosts'       => 'bool',
 		'enableStore'        => 'bool',
@@ -173,16 +175,13 @@ class ghoti {
 	}
 
 	public function printPageMenu($newDiv=True){
-		//session_start();
-        $this->ghotiui = new ghotiui();
-        try{
-            $_SESSION["ghotiObj"]->ghotidb = new ghotidb();
-            $pageList = $_SESSION["ghotiObj"]->ghotidb->getPageList();
-            $pageMenu = $this->ghotiui->printPageMenu($pageList,$newDiv);
-        } catch (Exception $e){
-            return $e->getMessage();
-        }
-        return $pageMenu;
+		// One list lets every theme style member links exactly like public links.
+		$groups = ghoti_require_login() ? array('public', 'private') : array('public');
+		$pages = array();
+		foreach($groups as $group){
+			foreach($this->ghotidb->getPageList($group) ?: array() as $page){ $pages[] = $page; }
+		}
+		return $this->ghotiui->printPageMenu($pages, $newDiv);
 	}
 
 	//Rotate ghoti.log when it exceeds 5MB: shift .1 -> .2, current -> .1. Best
@@ -296,7 +295,12 @@ class ghoti {
 	public static function loadSettings(){
 		$file = self::settingsPath();
 		if(!is_file($file)){ return; }
-		$data = json_decode(@file_get_contents($file), true);
+		$stream = @fopen($file, 'rb');
+		if(!$stream){ return; }
+		try{
+			if(!flock($stream, LOCK_SH)){ return; }
+			$data = json_decode(stream_get_contents($stream), true);
+		}finally{ fclose($stream); }
 		if(!is_array($data)){ return; }
         self::$extensionModules = ghoti_extensions()->readSettings($data);
 		foreach(self::$settingsSchema as $key => $type){
@@ -430,12 +434,30 @@ class ghoti {
             try { $clean['extensionModules'] = ghoti_extensions()->validateSelection($settings['extensionModules'], self::$extensionModules, $builtIns); }
             catch (InvalidArgumentException $error) { return $error->getMessage(); }
         }
-		$json = json_encode($clean, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES);
-		if($json === false){ return "Could not encode settings."; }
-		if(@file_put_contents(self::settingsPath(), $json, LOCK_EX) !== strlen($json)){
-			ghoti::logError("ghoti.php:saveSettings", "could not write ".self::settingsPath());
-			return "Could not write the settings file. Check that it is writable by the web server.";
-		}
+		// A general settings form must never overwrite an independently saved gallery grant.
+		return self::updateSettingsFile(static function($latest) use ($clean){
+			$clean['galleryUserUploads'] = $latest['galleryUserUploads'] ?? array();
+			return $clean;
+		});
+	}
+
+	// Internal writers merge their change with the file under one exclusive lock.
+	public static function updateSettingsFile(callable $update){
+		$error = "Could not write the settings file. Check that it is writable by the web server.";
+		$file = @fopen(self::settingsPath(), 'c+');
+		if(!$file){ return $error; }
+		try{
+			if(!flock($file, LOCK_EX)){ return $error; }
+			$raw = stream_get_contents($file);
+			$latest = $raw === '' ? array() : json_decode($raw, true);
+			if(!is_array($latest)){ return "Cannot read existing settings."; }
+			$json = json_encode($update($latest), JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES);
+			if($json === false){ return "Could not encode settings."; }
+			if(!rewind($file) || fwrite($file, $json) !== strlen($json) || !ftruncate($file, strlen($json)) || !fflush($file)){
+				ghoti::logError("ghoti.php:saveSettings", "could not write ".self::settingsPath());
+				return $error;
+			}
+		}finally{ fclose($file); }
 		ghoti::logInfo("ghoti.php:saveSettings", "Site settings updated by UID:".($_SESSION['userId'] ?? '?')." from ".($_SERVER['REMOTE_ADDR'] ?? ''));
 		self::loadSettings(); //reflect immediately for the rest of this request
 		return true;
@@ -445,6 +467,12 @@ class ghoti {
 	//skip (e.g. an invalid theme).
 	private static function sanitizeSetting($type, $value){
 		switch($type){
+			case 'gallery_uploads':
+				if(!is_array($value)){ return null; }
+				foreach($value as $id => $created){
+					if(!is_int($id) || $id < 1 || !is_int($created) || $created < 0){ return null; }
+				}
+				return $value;
 			case 'modules': return null; // validated with dependency context in saveSettings()
 			case 'email':
 				return is_string($value) && ($value === '' || filter_var($value, FILTER_VALIDATE_EMAIL)) ? $value : null;
