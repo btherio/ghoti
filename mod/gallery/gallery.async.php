@@ -706,6 +706,23 @@ function uploadPhoto($galleryId){
 	return $imageUrl;
 }
 
+function bulkGalleryPhotos($galleryId, $action, $ids){
+	if(!ghoti_require_admin() || !is_int($galleryId) || $galleryId < 1
+		|| !in_array($action, array('up','down','top','bottom','delete'), true)
+		|| !is_array($ids) || !array_is_list($ids) || !$ids){ return false; }
+	$selected = array();
+	foreach($ids as $id){
+		if(!is_int($id) || $id < 1 || isset($selected[$id])){ return false; }
+		$selected[$id] = true;
+	}
+	$result = $_SESSION['galleryObj']->gallerydb->bulkPhotos($galleryId, $action, $selected);
+	if(!$result){ return false; }
+	foreach($result['removed'] as $url){
+		if(str_starts_with($url, 'files/gallery/'.$galleryId.'/')){ gallery_unlink_if_local($url); }
+	}
+	return $result['order'];
+}
+
 function deletePhoto($photoId){
 	if(!ghoti_require_admin()){ return false; }
 	try{
@@ -754,6 +771,7 @@ ghoti_async_register(
 	"addPhoto",
 	"addGalleryVideo",
 	"uploadPhoto",
+	"bulkGalleryPhotos",
 	"deletePhoto",
 	"setPhotoCaption",
 	"movePhoto"
@@ -887,6 +905,7 @@ class galleryui{
 					'Use MP4 with H.264 video and AAC audio for broad browser support. MOV, QT, M4V, WebM and Ogg video (.ogv) can also be linked. The web server delivers these public files directly, bypassing PHP upload limits.')),
 			array('heading' => 'Manage gallery items',
 				'list' => array('<b>Caption</b> &mdash; type into the caption box; it saves as soon as you leave the field.',
+					'<b>Bulk actions</b> &mdash; check entries or select all. Move each group one place up or down, move the selection to the top or bottom in gallery order, or confirm Delete selected.',
 					'<b>Order</b> &mdash; use the up/down arrows to reorder photos and videos.',
 					'<b>Delete</b> &mdash; removes the gallery entry and deletes uploaded photos and videos from disk. Removing a server video keeps the original file.')),
 			array('heading' => 'Viewing on the site',
@@ -961,11 +980,22 @@ class galleryui{
 		if(empty($photos)){
 			$o .= "<p class=\"ghotiEmptyState\">No photos or videos yet.</p>\n";
 		}
+		if($photos){
+			$o .= '<div class="ghotiCrudActions galleryBulk" role="group" aria-label="Bulk actions">'
+				.'<label><input type="checkbox" id="gallerySelectAll" /> Select all</label> '
+				.'<span role="status">0 selected</span>';
+			foreach(array('up'=>'Move up','down'=>'Move down','top'=>'Move to top','bottom'=>'Move to bottom','delete'=>'Delete selected') as $action=>$label){
+				$style = $action === 'delete' ? 'ghotiButtonDanger' : 'ghotiButtonSecondary';
+				$o .= '<button type="button" class="ghotiButton ghotiButtonCompact '.$style.'" disabled value="'.$action.'" onclick="galleryBulkAction(this,'.$id.')">'.$label.'</button>';
+			}
+			$o .= '</div>';
+		}
 		foreach($photos as $photo){
 			$pid = (int)$photo['photoId'];
 			$serverVideo = str_starts_with($photo['imageUrl'], GALLERY_VIDEO_DIR);
 			$filename = gallery_video_filename($photo['imageUrl']);
 			$o .= "<article class=\"ghotiGalleryPhotoRow\" data-photo-id=\"".$pid."\">\n";
+			$o .= '<input type="checkbox" class="gallerySelectItem" value="'.$pid.'" aria-label="Select entry '.$pid.'" />';
 			if($filename === null){
 				$o .= "<img class=\"ghotiGalleryPhotoThumb\" src=\"".$esc(gallery_image_src($photo['imageUrl']))."\" alt=\"\" />\n";
 			}
