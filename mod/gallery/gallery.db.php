@@ -181,6 +181,62 @@ class gallerydb extends ghotidb{
 		return true;
 	}
 
+	// Keep each batch to one write even on older MyISAM galleries.
+	public function bulkPhotos($galleryId, $action, $selected){
+		$db = $this->db();
+		try{
+			$db->beginTransaction();
+			$photos = $this->getPhotos($galleryId);
+			if(!$photos){ $db->rollBack(); return false; }
+			$byId = array_column($photos, null, 'photoId');
+			if(array_diff_key($selected, $byId)){ $db->rollBack(); return false; }
+			$order = array_keys($byId);
+			$removed = array();
+			if($action === 'delete'){
+				$removed = array_intersect_key($byId, $selected);
+				$order = array_keys(array_diff_key($byId, $selected));
+				$marks = implode(',', array_fill(0, count($removed), '?'));
+				$stmt = $db->prepare("delete from gallery_photos where galleryId=? and photoId in ($marks)");
+				$stmt->execute(array_merge(array($galleryId), array_keys($removed)));
+				if($stmt->rowCount() !== count($removed)){ $db->rollBack(); return false; }
+			}else{
+				if($action === 'top' || $action === 'bottom'){
+					$chosen = array_keys(array_intersect_key($byId, $selected));
+					$rest = array_keys(array_diff_key($byId, $selected));
+					$order = $action === 'top' ? array_merge($chosen,$rest) : array_merge($rest,$chosen);
+				}else{
+					// Visit each selected run from its leading edge so it moves as a unit.
+					$step = $action === 'up' ? 1 : -1;
+					for($i = $step === 1 ? 1 : count($order)-2; isset($order[$i]); $i += $step){
+						$j = $i - $step;
+						if(isset($selected[$order[$i]]) && !isset($selected[$order[$j]])){
+							[$order[$j], $order[$i]] = [$order[$i], $order[$j]];
+						}
+					}
+				}
+				$params = array();
+				foreach($order as $index=>$id){
+					if($byId[$id]['sortOrder'] !== $index+1){
+						$params[] = $id;
+						$params[] = $index+1;
+					}
+				}
+				if($params){
+					$cases = str_repeat(' when ? then ?', intdiv(count($params),2));
+					$params[] = $galleryId;
+					$stmt = $db->prepare("update gallery_photos set sortOrder = case photoId$cases else sortOrder end where galleryId=?");
+					$stmt->execute($params);
+				}
+			}
+			$db->commit();
+			return array('order'=>$order, 'removed'=>array_column($removed,'imageUrl'));
+		}catch(Throwable $e){
+			if($db->inTransaction()){ $db->rollBack(); }
+			ghoti::logException('gallery.db.php:bulkPhotos', $e);
+			return false;
+		}
+	}
+
 	public function deletePhoto($photoId){
 		try{
 			$rows = $this->queryArray("select imageUrl from gallery_photos where photoId = ? limit 1",array((int)$photoId));
